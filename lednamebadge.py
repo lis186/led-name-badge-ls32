@@ -95,12 +95,18 @@ import time
 from array import array
 from datetime import datetime
 
-# Try to import BDF font parser for extended Unicode support
+# Try to import font parsers for extended Unicode support
 try:
     from bdf_font_parser import get_bdf_font
     BDF_SUPPORT = True
 except ImportError:
     BDF_SUPPORT = False
+
+try:
+    from minecraft_font_parser import get_minecraft_font
+    MINECRAFT_SUPPORT = True
+except ImportError:
+    MINECRAFT_SUPPORT = False
 
 
 __version = "0.14"
@@ -330,29 +336,45 @@ class SimpleTextAndIcons:
         """Initialize with optional Unicode support.
         
         Args:
-            enable_unicode: If True, use BDF font for extended Unicode support
+            enable_unicode: If True, use external fonts for extended Unicode support
         """
         self.bitmap_preloaded = [([], 0)]
         self.bitmaps_preloaded_unused = False
-        self.enable_unicode = enable_unicode and BDF_SUPPORT
+        self.enable_unicode = enable_unicode and (MINECRAFT_SUPPORT or BDF_SUPPORT)
+        self.minecraft_font = None
         self.bdf_font = None
         
         if self.enable_unicode:
-            try:
-                self.bdf_font = get_bdf_font()
-                if self.bdf_font and len(self.bdf_font.characters) > 0:
-                    print(f"Unicode support enabled with {len(self.bdf_font.characters)} characters")
-                else:
-                    self.enable_unicode = False
-                    print("Warning: BDF font loaded but no characters found")
-                    print("Please check that reference/UnifontEX/UnifontExMono-16.bdf exists")
-            except Exception as e:
-                self.enable_unicode = False
-                print(f"Warning: Could not load BDF font: {e}")
-                print("To enable Unicode support:")
-                print("1. Download UnifontEX from: https://github.com/stgiga/UnifontEX")
-                print("2. Place UnifontExMono-16.bdf in: reference/UnifontEX/")
-                print("3. See README.md for detailed installation instructions")
+            # Try Minecraft fonts first (better quality for LED displays)
+            if MINECRAFT_SUPPORT:
+                try:
+                    self.minecraft_font = get_minecraft_font()
+                    if self.minecraft_font and self.minecraft_font.font_directory:
+                        print("Unicode support enabled with Minecraft PNG fonts (optimized quality)")
+                        return
+                    else:
+                        print("Warning: Minecraft font directory not found")
+                except Exception as e:
+                    print(f"Warning: Could not load Minecraft fonts: {e}")
+            
+            # Fallback to BDF fonts
+            if BDF_SUPPORT:
+                try:
+                    self.bdf_font = get_bdf_font()
+                    if self.bdf_font and len(self.bdf_font.characters) > 0:
+                        print(f"Unicode support enabled with BDF font ({len(self.bdf_font.characters)} characters)")
+                        return
+                    else:
+                        print("Warning: BDF font loaded but no characters found")
+                        print("Please check that reference/UnifontEX/UnifontExMono-16.bdf exists")
+                except Exception as e:
+                    print(f"Warning: Could not load BDF font: {e}")
+            
+            # No Unicode support available
+            self.enable_unicode = False
+            print("Unicode support not available. To enable:")
+            print("Option 1 (Recommended): Extract Minecraft fonts to extracted/assets/minecraft/textures/font/")
+            print("Option 2: Download UnifontEX BDF font - see README.md for instructions")
 
     def add_preload_img(self, filename):
         """Still used by main, but deprecated. PLease use ":"-notation for bitmap() / bitmap_text()"""
@@ -384,11 +406,19 @@ class SimpleTextAndIcons:
             o = SimpleTextAndIcons.char_offsets[ch]
             return SimpleTextAndIcons.font_11x44[o:o + 11], 1
         
-        # Try BDF font if Unicode support is enabled
-        if self.enable_unicode and self.bdf_font:
-            char_bitmap = self.bdf_font.convert_to_11x44_format(ord(ch))
-            if char_bitmap:
-                return char_bitmap
+        # Try Unicode fonts if enabled
+        if self.enable_unicode:
+            # Try Minecraft font first (better quality)
+            if self.minecraft_font:
+                char_bitmap = self.minecraft_font.convert_to_11x44_format(ord(ch))
+                if char_bitmap:
+                    return char_bitmap
+            
+            # Fallback to BDF font
+            if self.bdf_font:
+                char_bitmap = self.bdf_font.convert_to_11x44_format(ord(ch))
+                if char_bitmap:
+                    return char_bitmap
         
         # Fallback to '?' for unsupported characters
         if '?' in SimpleTextAndIcons.char_offsets:

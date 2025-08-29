@@ -130,12 +130,9 @@ class BDFFont:
             except:
                 binary_rows.append(0)
         
-        # Crop or scale to target height
+        # Scale to target height using intelligent scaling
         if len(binary_rows) > target_height:
-            # Simple cropping from top for now
-            # Could implement smarter scaling in the future
-            start_row = 2  # Skip top 2 rows to center better
-            binary_rows = binary_rows[start_row:start_row + target_height]
+            binary_rows = self._scale_bitmap_intelligent(binary_rows, target_height)
         elif len(binary_rows) < target_height:
             # Pad with empty rows at bottom
             while len(binary_rows) < target_height:
@@ -167,6 +164,68 @@ class BDFFont:
                 result.append(row & 0xFF)
             return result, 1  # 1 column wide
     
+    def _scale_bitmap_intelligent(self, binary_rows, target_height):
+        """Intelligently scale bitmap from source height to target height.
+        
+        Uses proportional sampling to preserve character structure without cropping.
+        
+        Args:
+            binary_rows: List of integers representing bitmap rows
+            target_height: Target height in pixels
+            
+        Returns:
+            List of scaled bitmap rows
+        """
+        source_height = len(binary_rows)
+        if source_height == target_height:
+            return binary_rows
+        
+        scaled_rows = []
+        scale_factor = source_height / target_height
+        
+        for target_row in range(target_height):
+            # Map target row to source position
+            source_pos = (target_row + 0.5) * scale_factor - 0.5
+            
+            # Get the two nearest source rows
+            source_row_low = int(source_pos)
+            source_row_high = source_row_low + 1
+            
+            # Handle boundary conditions
+            if source_row_low < 0:
+                source_row_low = 0
+            if source_row_high >= source_height:
+                source_row_high = source_height - 1
+                
+            # Calculate interpolation weight
+            weight = source_pos - source_row_low
+            
+            # Get pixel values from both rows
+            low_pixels = binary_rows[source_row_low] if source_row_low < source_height else 0
+            high_pixels = binary_rows[source_row_high] if source_row_high < source_height else 0
+            
+            # Interpolate each bit independently
+            result_pixels = 0
+            max_bits = 16 if max(low_pixels, high_pixels) > 0xFF else 8
+            
+            for bit in range(max_bits):
+                bit_mask = 1 << bit
+                
+                # Check if bit is set in source rows
+                low_bit = 1 if (low_pixels & bit_mask) else 0
+                high_bit = 1 if (high_pixels & bit_mask) else 0
+                
+                # Interpolate between the two bits
+                interpolated = low_bit * (1 - weight) + high_bit * weight
+                
+                # Use threshold of 0.5 to determine final bit value
+                if interpolated >= 0.5:
+                    result_pixels |= bit_mask
+            
+            scaled_rows.append(result_pixels)
+        
+        return scaled_rows
+
     def has_character(self, char):
         """Check if a character is available in the font.
         
