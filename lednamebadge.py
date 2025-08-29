@@ -95,6 +95,13 @@ import time
 from array import array
 from datetime import datetime
 
+# Try to import BDF font parser for extended Unicode support
+try:
+    from bdf_font_parser import get_bdf_font
+    BDF_SUPPORT = True
+except ImportError:
+    BDF_SUPPORT = False
+
 
 __version = "0.14"
 
@@ -319,9 +326,33 @@ class SimpleTextAndIcons:
     for i in bitmap_named:
         bitmap_builtin[bitmap_named[i][2]] = bitmap_named[i]
 
-    def __init__(self):
+    def __init__(self, enable_unicode=False):
+        """Initialize with optional Unicode support.
+        
+        Args:
+            enable_unicode: If True, use BDF font for extended Unicode support
+        """
         self.bitmap_preloaded = [([], 0)]
         self.bitmaps_preloaded_unused = False
+        self.enable_unicode = enable_unicode and BDF_SUPPORT
+        self.bdf_font = None
+        
+        if self.enable_unicode:
+            try:
+                self.bdf_font = get_bdf_font()
+                if self.bdf_font and len(self.bdf_font.characters) > 0:
+                    print(f"Unicode support enabled with {len(self.bdf_font.characters)} characters")
+                else:
+                    self.enable_unicode = False
+                    print("Warning: BDF font loaded but no characters found")
+                    print("Please check that reference/UnifontEX/UnifontExMono-16.bdf exists")
+            except Exception as e:
+                self.enable_unicode = False
+                print(f"Warning: Could not load BDF font: {e}")
+                print("To enable Unicode support:")
+                print("1. Download UnifontEX from: https://github.com/stgiga/UnifontEX")
+                print("2. Place UnifontExMono-16.bdf in: reference/UnifontEX/")
+                print("3. See README.md for detailed installation instructions")
 
     def add_preload_img(self, filename):
         """Still used by main, but deprecated. PLease use ":"-notation for bitmap() / bitmap_text()"""
@@ -348,7 +379,25 @@ class SimpleTextAndIcons:
             self.bitmaps_preloaded_unused = False
             return self.bitmap_preloaded[ord(ch)]
 
-        o = SimpleTextAndIcons.char_offsets[ch]
+        # First try the built-in font
+        if ch in SimpleTextAndIcons.char_offsets:
+            o = SimpleTextAndIcons.char_offsets[ch]
+            return SimpleTextAndIcons.font_11x44[o:o + 11], 1
+        
+        # Try BDF font if Unicode support is enabled
+        if self.enable_unicode and self.bdf_font:
+            char_bitmap = self.bdf_font.convert_to_11x44_format(ord(ch))
+            if char_bitmap:
+                return char_bitmap
+        
+        # Fallback to '?' for unsupported characters
+        if '?' in SimpleTextAndIcons.char_offsets:
+            if not self.enable_unicode:  # Only show warning if Unicode support is not enabled
+                print(f"Warning: Character '{ch}' (U+{ord(ch):04X}) not supported, displaying '?' instead")
+            o = SimpleTextAndIcons.char_offsets['?']
+        else:
+            # If even '?' is not available, use space
+            o = SimpleTextAndIcons.char_offsets.get(' ', 0)
         return SimpleTextAndIcons.font_11x44[o:o + 11], 1
 
     def bitmap_text(self, text):
@@ -1126,6 +1175,10 @@ def main():
                         action='version',
                         help="list named icons to be embedded in messages and exit.",
                         version=':' + ':  :'.join(SimpleTextAndIcons._get_named_bitmaps_keys()) + ':  ::  or e.g. :path/to/some_icon.png:')
+    parser.add_argument('-u',
+                        '--unicode',
+                        action='store_true',
+                        help="Enable extended Unicode support using UnifontEX (if available)")
     parser.add_argument('message', metavar='MESSAGE', nargs='+',
                         help="Up to 8 message texts with embedded builtin icons or loaded images within colons(:) -- See -l for a list of builtins.")
     parser.add_argument('--mode-help', action='version', help=argparse.SUPPRESS, version="""
@@ -1151,7 +1204,7 @@ def main():
     """ % sys.argv[0])
     args = parser.parse_args()
 
-    creator = SimpleTextAndIcons()
+    creator = SimpleTextAndIcons(enable_unicode=args.unicode)
 
     if args.preload:
         for filename in args.preload:

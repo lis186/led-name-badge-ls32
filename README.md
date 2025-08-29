@@ -212,6 +212,36 @@ plays a doom game video.
 prints the list of builtin icon names, including :happy: :happy2: :heart: :HEART: :heart2: :HEART2: :fablab: :bicycle: :
 bicycle_r: :owncloud: ::
 
+#### Unicode Support (New!)
+
+The LED badge now supports extended Unicode characters including Chinese, Japanese, Korean, and many other scripts through the UnifontEX font:
+
+    python ./led-badge-11x44.py --unicode "你好世界"
+
+displays Chinese text "Hello World" on the LED badge.
+
+    python ./led-badge-11x44.py --unicode "Hello 世界 こんにちは"
+
+displays mixed English, Chinese, and Japanese text.
+
+Without the `--unicode` flag, unsupported characters will display as '?' with a warning message.
+
+##### Installing Unicode Support
+
+To enable Unicode support, you need to download the UnifontEX font:
+
+1. Download UnifontEX from: https://github.com/stgiga/UnifontEX
+2. Extract the files to create this directory structure:
+   ```
+   led-name-badge-ls32/
+   └── reference/
+       └── UnifontEX/
+           └── UnifontExMono-16.bdf
+   ```
+3. The `UnifontExMono-16.bdf` file should be approximately 9.2MB
+
+UnifontEX supports over 65,000 characters and is licensed under GPL v2 (compatible with this project). The font is developed by stgiga and is based on GNU Unifont.
+
     python ./led-badge-11x44.py --help
 
 lists all write methods. Does not write anything to the device.
@@ -233,7 +263,7 @@ prints some condensed help:
 <pre>
 usage: lednamebadge.py [-h] [-t TYPE] [-H HID] [-M METHOD] [-D DEVICE_ID]
                        [-s SPEED] [-B BRIGHTNESS] [-m MODE] [-b BLINK]
-                       [-a ANTS] [-l]
+                       [-a ANTS] [-l] [-u]
                        MESSAGE [MESSAGE ...]
 
 Upload messages or graphics to a 11x44 led badge via USB HID.
@@ -275,6 +305,7 @@ options:
   -a ANTS, --ants ANTS  1: animated border, 0: normal. Up to 8 comma-separated
                         values.
   -l, --list-names      list named icons to be embedded in messages and exit.
+  -u, --unicode         Enable extended Unicode support using UnifontEX (if available)
 
 Example combining image and text:
  sudo lednamebadge.py "I:HEART2:you"

@@ -133,3 +133,7 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+
+# UnifontEX font files (too large for repository)
+# Users should download separately for Unicode support
+reference/
