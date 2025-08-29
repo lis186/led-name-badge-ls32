@@ -214,33 +214,46 @@ bicycle_r: :owncloud: ::
 
 #### Unicode Support (New!)
 
-The LED badge now supports extended Unicode characters including Chinese, Japanese, Korean, and many other scripts through the UnifontEX font:
+The LED badge now supports extended Unicode characters including Chinese, Japanese, Korean, and many other scripts through multiple font sources:
 
-    python ./led-badge-11x44.py --unicode "你好世界"
+    python ./led-badge-11x44.py "你好世界"
 
 displays Chinese text "Hello World" on the LED badge.
 
-    python ./led-badge-11x44.py --unicode "Hello 世界 こんにちは"
+    python ./led-badge-11x44.py "Hello 世界 こんにちは"
 
 displays mixed English, Chinese, and Japanese text.
 
-Without the `--unicode` flag, unsupported characters will display as '?' with a warning message.
+##### Font System
+
+The Unicode support uses a dual-font system with intelligent fallback:
+
+1. **Primary**: Minecraft bitmap fonts for high-quality Chinese/Japanese/Korean characters
+2. **Fallback**: BDF fonts from UnifontEX for comprehensive Unicode coverage
+
+Characters are automatically rendered using the best available font source. Unsupported characters will display as '?' with a warning message.
+
+##### Key Features
+
+- **Stroke-preserving scaling**: Advanced area-averaging algorithm prevents horizontal stroke merging
+- **11x44 format**: Standard LED badge display format  
+- **11x11 format**: Square format for uniform character cells (use with `convert_to_11x11_format`)
+- **Automatic font selection**: Best quality font is chosen for each character
+- **Wide character support**: Chinese, Japanese, Korean, and many other Unicode scripts
 
 ##### Installing Unicode Support
 
-To enable Unicode support, you need to download the UnifontEX font:
+The Unicode support requires font files in the `reference/` directory:
 
-1. Download UnifontEX from: https://github.com/stgiga/UnifontEX
-2. Extract the files to create this directory structure:
-   ```
-   led-name-badge-ls32/
-   └── reference/
-       └── UnifontEX/
-           └── UnifontExMono-16.bdf
-   ```
-3. The `UnifontExMono-16.bdf` file should be approximately 9.2MB
+1. **For BDF fonts (UnifontEX)**:
+   - Download UnifontEX from: https://github.com/stgiga/UnifontEX
+   - Extract to: `reference/UnifontEX/UnifontExMono-16.bdf`
 
-UnifontEX supports over 65,000 characters and is licensed under GPL v2 (compatible with this project). The font is developed by stgiga and is based on GNU Unifont.
+2. **For Minecraft fonts** (better quality for CJK):
+   - Extract Minecraft font assets to: `reference/minecraft/`
+   - Required: PNG font sheets in `textures/font/unicode_page_*.png`
+
+The font files are not included in the repository due to size. UnifontEX is GPL v2 licensed (compatible with this project).
 
     python ./led-badge-11x44.py --help
 
